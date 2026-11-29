@@ -1,1 +1,1 @@
-- Brand logo consumers share the logo CDN pointer; sized manifest icons use CDN pointers and browser/Apple icons remain resized public files. Why: preserve consistent artwork without bundling full-size uploads.
+- Brand logo consumers share the logo CDN pointer; installed-app icons use separate sized assets, independently from the browser favicon. Why: allow browser search branding without replacing in-app branding or bundling full-size uploads.
