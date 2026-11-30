@@ -400,6 +400,13 @@
       "when": 1795710029062,
       "tag": "0056_workout_proof_engine",
       "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1796049528134,
+      "tag": "0057_wake_expire_stale_ringing_alarms",
+      "breakpoints": true
     }
   ]
 }

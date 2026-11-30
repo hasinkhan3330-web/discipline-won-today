@@ -3732,6 +3732,7 @@ export type Database = {
       }
       wake_create_occurrence: { Args: { aid: string }; Returns: string }
       wake_event_payload: { Args: { eid: string }; Returns: Json }
+      wake_expire_stale_alarms: { Args: { _user_id: string }; Returns: number }
       wake_finalize_offline: {
         Args: { _event_id: string; _solved_at: string }
         Returns: Json
