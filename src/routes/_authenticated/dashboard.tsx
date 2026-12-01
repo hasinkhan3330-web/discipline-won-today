@@ -27,6 +27,7 @@ import { USE_ORB_COACH } from "@/lib/coach-config";
 
 import { CropModal } from "@/components/CropModal";
 import { Onboarding, type OnboardingAnswers } from "@/components/Onboarding";
+import { SetupProfile } from "@/components/SetupProfile";
 import { flushQuizToProfile } from "@/lib/quiz";
 import { THEMES, MILESTONES, THEME_PHOTO, THEME_VIDEO, PRO_THEMES, type ThemeKey } from "@/constants/themes";
 import axenLogoAsset from "@/assets/axen-logo.png.asset.json";
@@ -732,7 +733,7 @@ function App() {
       {setupOpen && (
         <div role="dialog" aria-label="AXEN setup" style={{ position: "fixed", inset: 0, zIndex: 150, overflowY: "auto", background: AX.bg, paddingTop: "calc(env(safe-area-inset-top, 0px) + 52px)" }}>
           <button type="button" onClick={() => { setSetupOpen(false); void refreshAll(); }} aria-label="Close setup" style={{ position: "fixed", top: "calc(env(safe-area-inset-top, 0px) + 6px)", right: 8, width: 44, height: 44, display: "grid", placeItems: "center", border: `1px solid ${AX.border}`, borderRadius: 10, background: "transparent", color: AX.text, fontSize: 20, cursor: "pointer", zIndex: 151 }}>×</button>
-          <Onboarding initialStep={onboardingStep} initialAnswers={onboardingAnswers} onFinish={finishOnboarding} />
+          <SetupProfile userId={myId} />
         </div>
       )}
 
