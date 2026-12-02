@@ -39,7 +39,7 @@ export const LEGACY_FIELDS: readonly Field[] = [
   { key: "onboarding_blocker", label: "Original obstacle", profile: "onboarding_blocker", options: ["motivation","time","distraction","forget","one_missed_day"] },
   { key: "onboarding_habit_count", label: "Original habit count", profile: "onboarding_habit_count", type: "number", min: 1, max: 5 },
 ];
-export type SetupSnapshot = { profile: Record<string, unknown>; slots: Slots; quiz: Record<string, unknown>; coachAge: unknown; coachStyle: unknown; coachUpdatedAt: string | null; assessmentExists: boolean };
+export type SetupSnapshot = { profile: Record<string, unknown>; slots: Slots; quiz: Record<string, unknown>; coachAge: unknown; coachStyle: unknown; coachUpdatedAt: string | null; assessmentExists: boolean; assessmentUpdatedAt?: string };
 export function hasAnswer(value: unknown): boolean {
   return value !== null && value !== undefined && String(value).trim() !== "";
 }
@@ -96,6 +96,38 @@ export function validateAnswer(field: Field, value: string, confirmed = false): 
   if (field.type === "time" && !/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) return "Please enter a valid time.";
   if (value.length > (field.maxLength ?? 300)) return "Please shorten your answer.";
   return "";
+}
+export function setupChanges(field: Field, value: string, confirmed: boolean, data: SetupSnapshot) {
+  const error = validateAnswer(field, value, confirmed);
+  if (error) throw new Error(error);
+  const clean = value.trim();
+  const answer = field.type === "number" || field.type === "age" ? Number(clean) : clean;
+  const profile: Record<string, string | number> = {};
+  if (field.profile) profile[field.profile] = answer;
+  if (field.profile === "preferred_name") profile["display_name"] = answer;
+  const slots = { ...data.slots };
+  const key = field.slot ?? field.profile;
+  if (key) {
+    const original = data.slots[key]?.value;
+    // Existing structured answers must remain structured when edited.
+    const saved = original && typeof original === "object" ? JSON.parse(clean) as unknown : answer;
+    slots[key] = { value: saved, confidence: 1 };
+  }
+  if (field.type === "age") {
+    // profiles.age_range accepts ranges only; exact age belongs in existing Coach JSON storage.
+    slots["age_range"] = { value: clean, confidence: 1 };
+    slots["exact_age"] = { value: answer, confidence: 1 };
+    slots["adult_confirmed"] = { value: true, confidence: 1 };
+  }
+  const quiz = { ...data.quiz };
+  if (field.quiz) quiz[field.quiz] = answer;
+  return { profile, slots, quiz, hasCoachChange: Boolean(key) };
+}
+export function clearProfileAnswersPatch(): Record<string, null> {
+  const patch: Record<string, null> = {};
+  for (const f of [...SETUP_FIELDS, ...LEGACY_FIELDS]) if (f.profile) patch[f.profile] = null;
+  patch["age_range"] = null;
+  return patch;
 }
 export function optionLabel(field: Field, value: string | number): string {
   if (field.key === "phone_hours" || field.key === "social_hours") return ({ "0.5":"Less than 1 hour", "1.5":"1–2 hours", "3":"2–4 hours", "5":"4–6 hours", "7":"6+ hours" } as Record<string,string>)[String(value)] ?? String(value);

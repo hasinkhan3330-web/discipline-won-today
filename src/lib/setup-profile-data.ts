@@ -1,40 +1,20 @@
 import { supabase } from "@/integrations/supabase/client";
-import type { Json } from "@/integrations/supabase/types";
+import type { Database, Json } from "@/integrations/supabase/types";
 import type { Slots } from "./coach-plan-rules";
-import { LEGACY_FIELDS, SETUP_FIELDS, validateAnswer, type Field, type SetupSnapshot } from "./setup-profile";
+import { clearProfileAnswersPatch, LEGACY_FIELDS, SETUP_FIELDS, setupChanges, type Field, type SetupSnapshot } from "./setup-profile";
 
 const PROFILE_COLUMNS = [...new Set([...SETUP_FIELDS, ...LEGACY_FIELDS].flatMap(f => f.profile ? [f.profile] : [])), "age_range"].join(",");
 export async function readSetupProfile(userId: string): Promise<SetupSnapshot> {
   const [p, c, a] = await Promise.all([
     supabase.from("profiles").select(PROFILE_COLUMNS).eq("id", userId).single(),
     supabase.from("coach_profile").select("slots,age_range,coach_style,updated_at").eq("user_id", userId).maybeSingle(),
-    supabase.from("first_launch_assessments").select("answers").eq("user_id", userId).maybeSingle(),
+    supabase.from("first_launch_assessments").select("answers,updated_at").eq("user_id", userId).maybeSingle(),
   ]);
   if (p.error || c.error || a.error) throw p.error ?? c.error ?? a.error;
   return { profile: p.data as unknown as Record<string, unknown>, slots: (c.data?.slots ?? {}) as unknown as Slots,
     quiz: (a.data?.answers ?? {}) as Record<string, unknown>, coachAge: c.data?.age_range,
-    coachStyle: c.data?.coach_style, coachUpdatedAt: c.data?.updated_at ?? null, assessmentExists: Boolean(a.data) };
-}
-
-export function setupChanges(field: Field, value: string, confirmed: boolean, data: SetupSnapshot) {
-  const error = validateAnswer(field, value, confirmed);
-  if (error) throw new Error(error);
-  const clean = value.trim();
-  const answer = field.type === "number" || field.type === "age" ? Number(clean) : clean;
-  const profile: Record<string, Json> = {};
-  if (field.profile) profile[field.profile] = answer;
-  const slots = { ...data.slots };
-  const key = field.slot ?? field.profile;
-  if (key) slots[key] = { value: answer, confidence: 1 };
-  if (field.type === "age") {
-    // profiles.age_range has a range-only CHECK: keep it unchanged, store exact age in existing JSON.
-    slots["age_range"] = { value: clean, confidence: 1 };
-    slots["exact_age"] = { value: answer, confidence: 1 };
-    slots["adult_confirmed"] = { value: true, confidence: 1 };
-  }
-  const quiz = { ...data.quiz };
-  if (field.quiz) quiz[field.quiz] = answer;
-  return { profile, slots, quiz, hasCoachChange: Boolean(key) };
+    coachStyle: c.data?.coach_style, coachUpdatedAt: c.data?.updated_at ?? null, assessmentExists: Boolean(a.data),
+    ...(a.data?.updated_at ? { assessmentUpdatedAt: a.data.updated_at } : {}) };
 }
 
 async function writeCoach(userId: string, data: SetupSnapshot, slots: Slots, clear = false) {
@@ -60,12 +40,14 @@ export async function saveSetupAnswer(userId: string, field: Field, value: strin
   const latest = await readSetupProfile(userId);
   const changes = setupChanges(field, value, confirmed, latest);
   if (Object.keys(changes.profile).length) {
-    const r = await supabase.from("profiles").update(changes.profile).eq("id", userId).select("id");
+    const r = await supabase.from("profiles").update(changes.profile as Database["public"]["Tables"]["profiles"]["Update"]).eq("id", userId).select("id");
     if (r.error) throw r.error;
     if (!r.data?.length) throw new Error("Your profile could not be saved.");
   }
   if (field.quiz && latest.assessmentExists) {
-    const r = await supabase.from("first_launch_assessments").update({ answers: changes.quiz as Json }).eq("user_id", userId).select("user_id");
+    let request = supabase.from("first_launch_assessments").update({ answers: changes.quiz as Json }).eq("user_id", userId);
+    if (latest.assessmentUpdatedAt) request = request.eq("updated_at", latest.assessmentUpdatedAt);
+    const r = await request.select("user_id");
     if (r.error) throw r.error;
     if (!r.data?.length) throw new Error("Your assessment could not be saved.");
   }
@@ -75,10 +57,8 @@ export async function saveSetupAnswer(userId: string, field: Field, value: strin
 
 export async function deleteSetupAnswers(userId: string) {
   const latest = await readSetupProfile(userId);
-  const patch: Record<string, null> = {};
-  for (const f of [...SETUP_FIELDS, ...LEGACY_FIELDS]) if (f.profile) patch[f.profile] = null;
-  patch["age_range"] = null;
-  const p = await supabase.from("profiles").update(patch).eq("id", userId).select("id");
+  const patch = clearProfileAnswersPatch();
+  const p = await supabase.from("profiles").update(patch as Database["public"]["Tables"]["profiles"]["Update"]).eq("id", userId).select("id");
   if (p.error) throw p.error;
   if (!p.data?.length) throw new Error("Your profile answers could not be deleted.");
   if (latest.assessmentExists) {
