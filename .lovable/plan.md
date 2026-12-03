@@ -27,5 +27,12 @@ Only the 4AM Protocol alarm and its wake coins change. No UI, text, layout, othe
 - Tests: update `tests/wake-cutoff.test.ts` and `tests/native-alarms.test.ts`; add boundary tests 03:59=3, 04:00=10, 04:59=10, 05:00=7, 06:59=5, 07:00=3, 08:00=3, 12:00=3, 22:00=3, 23:59=3, 00:00=3, and that 8 AM / 10 PM firings are scheduled.
 - Verify: run wake tests, build log, and read back the new function definitions.
 
+## Extra verification (requested)
+- Boundary tests also include 05:59 = 7 and 06:00 = 5.
+- Search the whole project and all live database functions for 07:30, after_cutoff, auto-stop and auto-cancel; list what was searched and found; confirm no active alarm path uses the old cutoff.
+- Confirm the 35-minute solve window is unchanged.
+- Read-only: report which date the once-per-day coin check uses (scheduled local date vs solve date) without changing it.
+- Keep function signatures, permissions and other database behavior. Run all tests, fix only permitted failures, report PASS/FAIL per test.
+
 ## Honest limits
 - Android app: rings when closed via existing native alarms. iOS / browser: rings only while the app is open. Real-phone ringing will not be claimed until you test it.
