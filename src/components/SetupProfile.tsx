@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { Check, Pencil, Plus, Save, ShieldCheck, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AX, buttonStyle } from "@/tabs/styles";
+import { contractStyles as cs } from "@/components/verified/ContractVisuals";
 import { answerFor, fieldsFor, hasAnswer, optionLabel, setupCompleteness, validateAnswer, type Field, type SetupSnapshot } from "@/lib/setup-profile";
 import { deleteSetupAnswers, readSetupProfile, saveSetupAnswer } from "@/lib/setup-profile-data";
 
@@ -59,24 +60,37 @@ export function SetupProfile({ userId }: { userId: string | null }) {
     <h1 className="mb-3 text-xl font-semibold">Your AXEN profile answers</h1>
     {!data && <p role="status" className="py-4">{error || "Loading…"}</p>}
     {!data && error && <Button onClick={() => setReload(r => r + 1)} style={control}>Retry</Button>}
-    {data && ordered.map(field => {
-      const answer = answerFor(field, data);
-      const display = !hasAnswer(answer) ? "Not answered" : field.type === "age" ? `${answer} years` : typeof answer === "object" ? JSON.stringify(answer) : optionLabel(field, String(answer));
-      return <section key={field.key} className="ax-onboarding__step min-w-0 border-b py-4" style={{ borderColor: AX.border }}>
-        <div className="flex min-w-0 items-start justify-between gap-3">
-          <div className="min-w-0 flex-1"><h2 className="text-sm font-semibold">{field.label}</h2><p className="mt-1 whitespace-pre-wrap break-words text-sm" style={{ color: AX.muted }}>{display}</p></div>
-          <Button variant="ghost" disabled={busy} aria-label={`${missing(field) ? "Add" : "Edit"} ${field.label}`} onClick={() => begin(field)} className="min-h-11 shrink-0" style={control}>{missing(field) ? <Plus /> : <Pencil />}{missing(field) ? "Add" : "Edit"}</Button>
-        </div>
-        {saved === field.key && <p role="status" className="mt-2 flex items-center gap-1 text-sm" style={{ color: AX.success }}><Check size={16} />Saved</p>}
-        {editing?.key === field.key && <form noValidate className="mt-4 grid min-w-0 gap-3" onSubmit={e => { e.preventDefault(); void save(); }}>
-          {field.options ? <div className="ax-onboarding__options flex flex-wrap gap-2">{field.options.map(option => <Button type="button" variant="outline" key={option} aria-pressed={String(option) === value} disabled={busy} onClick={() => { setValue(String(option)); setError(""); }} className={`h-auto min-h-11 max-w-full flex-1 whitespace-normal break-words px-3 py-2 ${String(option) === value ? "is-selected" : ""}`} style={{ ...control, borderColor: String(option) === value ? AX.cyan : AX.border, color: String(option) === value ? AX.cyan : AX.text }}>{optionLabel(field, option)}{String(option) === value && <Check />}</Button>)}</div>
-            : <><label className="text-sm" htmlFor={`setup-${field.key}`}>{field.label}</label><input id={`setup-${field.key}`} type={field.type === "age" || field.type === "number" ? "number" : field.type === "time" ? "time" : "text"} inputMode={field.type === "age" ? "numeric" : field.type === "number" ? "decimal" : undefined} min={field.type === "age" ? 18 : field.min} max={field.type === "age" ? 120 : field.max} step={field.type === "age" ? 1 : "any"} maxLength={field.maxLength ?? 300} value={value} onChange={e => { setValue(e.target.value); setError(""); }} disabled={busy} className="min-h-11 w-full min-w-0 rounded-md border px-3 py-2 text-base" style={{ color: AX.text, background: AX.surface, borderColor: AX.border }} /></>}
-          {field.type === "age" && <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} disabled={busy} className="h-5 w-5 shrink-0" />I confirm I am 18 or older</label>}
-          {error && <p role="alert" className="ax-onboarding__error text-sm" style={{ color: AX.danger }}>{error}</p>}
-          <div className="flex flex-wrap gap-2"><Button type="submit" disabled={busy} className="min-h-11" style={buttonStyle()}><Save />{busy ? "Saving…" : "Save"}</Button><Button type="button" disabled={busy} onClick={() => { setEditing(null); setError(""); }} className="min-h-11" variant="ghost" style={control}><X />Cancel</Button></div>
-        </form>}
-      </section>;
-    })}
+    {data && <div className={`${cs.scope} mt-2`}>
+      {ordered.map((field, index) => {
+        const answer = answerFor(field, data);
+        const complete = !missing(field);
+        const display = !hasAnswer(answer) ? "Not answered" : field.type === "age" ? `${answer} years` : typeof answer === "object" ? JSON.stringify(answer) : optionLabel(field, String(answer));
+        const last = index === ordered.length - 1;
+        const nodeStyle = complete
+          ? { background: "var(--ct-lime, #B6F500)", color: "var(--ct-ink, #070A14)", borderColor: "var(--ct-lime, #B6F500)", boxShadow: "0 0 12px color-mix(in srgb, var(--ct-lime, #B6F500) 20%, transparent)" }
+          : { background: "var(--ct-ink, #070A14)", color: "var(--ct-muted, #A9B0CC)", borderColor: "var(--ct-violet, #8B5CF6)" };
+        return <section key={field.key} className="ax-onboarding__step flex min-w-0 gap-3">
+          <div className="flex w-7 shrink-0 flex-col items-center" aria-hidden="true">
+            <div className={`${cs.node} ${complete ? cs.nodeComplete : ""} grid h-7 w-7 shrink-0 place-items-center rounded-full border font-mono text-[10px] transition-all duration-200`} style={nodeStyle}>{String(index + 1).padStart(2, "0")}</div>
+            {!last && <div className="min-h-4 w-px flex-1 transition-colors duration-200" style={{ background: complete ? "var(--ct-lime, #B6F500)" : "var(--ct-border, #232D52)" }} />}
+          </div>
+          <div className={`${cs.stepBody} min-w-0 flex-1 ${last ? "" : "pb-5"}`}>
+            <div className="flex min-w-0 items-start justify-between gap-3">
+              <div className="min-w-0 flex-1"><h2 className="text-sm font-semibold">{field.label}</h2><p className="mt-1 whitespace-pre-wrap break-words text-sm" style={{ color: AX.muted }}>{display}</p></div>
+              <Button variant="ghost" disabled={busy} aria-label={`${complete ? "Edit" : "Add"} ${field.label}`} onClick={() => begin(field)} className="min-h-11 shrink-0" style={control}>{complete ? <Pencil /> : <Plus />}{complete ? "Edit" : "Add"}</Button>
+            </div>
+            {saved === field.key && <p role="status" className="mt-2 flex items-center gap-1 text-sm" style={{ color: AX.success }}><Check size={16} />Saved</p>}
+            {editing?.key === field.key && <form noValidate className="mt-4 grid min-w-0 gap-3" onSubmit={e => { e.preventDefault(); void save(); }}>
+              {field.options ? <div className="ax-onboarding__options flex flex-wrap gap-2">{field.options.map(option => <Button type="button" variant="outline" key={option} aria-pressed={String(option) === value} disabled={busy} onClick={() => { setValue(String(option)); setError(""); }} className={`h-auto min-h-11 max-w-full flex-1 whitespace-normal break-words px-3 py-2 ${String(option) === value ? "is-selected" : ""}`} style={{ ...control, borderColor: String(option) === value ? AX.cyan : AX.border, color: String(option) === value ? AX.cyan : AX.text }}>{optionLabel(field, option)}{String(option) === value && <Check />}</Button>)}</div>
+                : <><label className="text-sm" htmlFor={`setup-${field.key}`}>{field.label}</label><input id={`setup-${field.key}`} type={field.type === "age" || field.type === "number" ? "number" : field.type === "time" ? "time" : "text"} inputMode={field.type === "age" ? "numeric" : field.type === "number" ? "decimal" : undefined} min={field.type === "age" ? 18 : field.min} max={field.type === "age" ? 120 : field.max} step={field.type === "age" ? 1 : "any"} maxLength={field.maxLength ?? 300} value={value} onChange={e => { setValue(e.target.value); setError(""); }} disabled={busy} className="min-h-11 w-full min-w-0 rounded-md border px-3 py-2 text-base" style={{ color: AX.text, background: AX.surface, borderColor: AX.border }} /></>}
+              {field.type === "age" && <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} disabled={busy} className="h-5 w-5 shrink-0" />I confirm I am 18 or older</label>}
+              {error && <p role="alert" className="ax-onboarding__error text-sm" style={{ color: AX.danger }}>{error}</p>}
+              <div className="flex flex-wrap gap-2"><Button type="submit" disabled={busy} className="min-h-11" style={buttonStyle()}><Save />{busy ? "Saving…" : "Save"}</Button><Button type="button" disabled={busy} onClick={() => { setEditing(null); setError(""); }} className="min-h-11" variant="ghost" style={control}><X />Cancel</Button></div>
+            </form>}
+          </div>
+        </section>;
+      })}
+    </div>}
     <div className="pt-6">
       <p className="flex items-start gap-2 text-xs leading-relaxed" style={{ color: AX.muted }}><ShieldCheck size={16} className="shrink-0" /><span>Your answers personalize AXEN and are never shared or sold. <Link to="/privacy" className="underline" style={{ color: AX.cyan }}>Privacy Policy</Link></span></p>
       {data && <Button variant="ghost" disabled={busy} onClick={() => { setConfirmDelete(true); setEditing(null); setError(""); }} className="mt-4 h-auto min-h-11 max-w-full whitespace-normal text-left" style={{ ...control, color: AX.danger }}><Trash2 />Delete my profile answers</Button>}
