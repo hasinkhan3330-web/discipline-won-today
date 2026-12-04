@@ -5,8 +5,11 @@ export const WAKE_SOLVE_WINDOW_SECONDS = 1800;
 export const WAKE_PUSH_MAX_ROUNDS = 30;
 export function wakeReward(time: string): number {
   const [h, m] = time.split(":").map(Number);
-  if (!Number.isInteger(h) || !Number.isInteger(m) || h < 4 || h > 7 || m < 0 || m > 59) return 0;
-  return [10, 7, 5, 3][h - 4] ?? 0;
+  if (h === undefined || m === undefined || !Number.isInteger(h) || !Number.isInteger(m) || h < 0 || h > 23 || m < 0 || m > 59) return 0;
+  if (h === 4) return 10;
+  if (h === 5) return 7;
+  if (h === 6) return 5;
+  return 3;
 }
 export function wakeEligibility(saved: number, firstRing: number, solved: number, time: string, test = false) {
   if (test) return "test_alarm";

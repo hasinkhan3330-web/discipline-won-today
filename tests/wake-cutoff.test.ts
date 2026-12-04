@@ -1,28 +1,24 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { wakeReward } from "../src/lib/wake-rules";
 
-const sql = readFileSync("drizzle/migrations/0053_wake_cutoff_0730.sql", "utf8");
-const fns = sql.split("CREATE OR REPLACE FUNCTION").slice(1);
+const sql = readFileSync("drizzle/migrations/0058_wake_remove_0730_cutoff_and_all_hours_coins.sql", "utf8");
 
-test("both wake reward paths stop coins at/after 07:30 local, server clock", () => {
-  expect(fns.length).toBe(2);
-  for (const f of fns) {
-    expect(f).toContain("WHEN now()>=((e.local_date+time '07:30') AT TIME ZONE e.timezone) THEN 'after_cutoff' ELSE 'eligible'");
-    expect(f).toContain("IF result='eligible' THEN");
+test("wake reward boundaries: 4AM=10, 5AM=7, 6AM=5, 07:00–03:59=3", () => {
+  const cases: Array<[string, number]> = [
+    ["03:59", 3], ["04:00", 10], ["04:59", 10],
+    ["05:00", 7], ["05:59", 7],
+    ["06:00", 5], ["06:59", 5],
+    ["07:00", 3], ["08:00", 3], ["12:00", 3], ["18:00", 3], ["22:00", 3], ["23:59", 3], ["00:00", 3],
+  ];
+  for (const [time, coins] of cases) {
+    expect(wakeReward(time)).toBe(coins);
   }
 });
 
-test("both wake reward paths skip XP after the cutoff but keep streak", () => {
-  for (const f of fns) {
-    expect(f).toContain("IF result<>'after_cutoff' AND public.wake_slot_reward(");
-    expect(f).toContain("UPDATE public.profiles SET streak=");
-  }
-});
-
-test("Math/Science solve path also stops coins and XP at/after 07:30", () => {
-  const f = readFileSync("drizzle/migrations/0054_wake_cutoff_0730_math_science.sql", "utf8");
-  expect(f).toContain("WHEN clock_timestamp()>=((e.local_date+time '07:30') AT TIME ZONE e.timezone) THEN 'after_cutoff' ELSE 'eligible'");
-  expect(f).toContain("IF result<>'after_cutoff' AND public.wake_slot_reward(");
-  expect(f).toContain("UPDATE public.profiles SET streak=");
-  expect(f).toContain("PERFORM public.wake_create_occurrence(a.id)");
+test("migration 0058 removes 07:30 cutoff and preserves 35-minute stale expiry", () => {
+  expect(sql).not.toContain("07:30");
+  expect(sql).not.toContain("after_cutoff");
+  expect(sql).toContain("interval '35 minutes'");
+  expect(sql).toContain("ELSE 3 END");
 });

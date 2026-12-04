@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import {
   ALARM_ID_BASE, MAX_SCHEDULED, PER_FIRING, activeOfflineFiring, buildSchedule, firingIds, isAlarmNotificationId,
-  nextDaySameTime, notificationId, parseAlarmTap, pastWakeCutoff, upcomingFirings, wakeCutoffAt,
+  nextDaySameTime, notificationId, parseAlarmTap, upcomingFirings,
 } from "../src/lib/native-alarms-core";
 import { addClaim, buildClaim, checkOfflineAnswer, makeOfflineQuestion, nextStreak, removeClaim, OFFLINE_STREAK } from "../src/lib/wake-offline-core";
 // @ts-expect-error plain JS mirror used by the offline fallback page
@@ -108,25 +108,15 @@ test("offline fallback page mirrors the app rules exactly", () => {
   for (const t of [now, morning, new Date(2026, 10, 24, 7, 30).getTime()]) expect(shell.activeOfflineFiring([t - 60_000], null, t, new Set())).toBe(activeOfflineFiring([t - 60_000], null, t, new Set()));
 });
 
-// 07:30 local cutoff (device timezone)
+// Any local hour schedules full main + 30 follow-ups (no 07:30 cutoff)
 const local = (h: number, m: number, s = 0) => new Date(2026, 10, 24, h, m, s).getTime();
-test("cutoff is 07:30:00 local on the firing's own day", () => {
-  expect(wakeCutoffAt(local(7, 20))).toBe(local(7, 30));
-  expect(pastWakeCutoff(local(7, 20), local(7, 29, 59))).toBe(false);
-  expect(pastWakeCutoff(local(7, 20), local(7, 30, 0))).toBe(true);
+test("8 AM and 10 PM alarms schedule full 31 notifications with no 07:30 cutoff", () => {
+  expect(buildSchedule(A, [local(8, 0)], local(7, 0)).length).toBe(31);
+  expect(buildSchedule(A, [local(22, 0)], local(7, 0)).length).toBe(31);
+  expect(buildSchedule(A, [local(7, 20)], local(7, 0)).length).toBe(31);
 });
-test("07:20 alarm follow-ups stop at 07:29; nothing at/after 07:30", () => {
-  const e = buildSchedule(A, [local(7, 20)], local(7, 0));
-  expect(e.length).toBe(10);
-  expect(Math.max(...e.map(x => x.at))).toBe(local(7, 29));
-  expect(buildSchedule(A, [local(7, 20)], local(7, 29, 59)).length).toBe(0);
-});
-test("07:45 alarm never schedules; repeat-daily next day before 07:30 still does", () => {
-  expect(buildSchedule(A, [local(7, 45)], local(7, 0)).length).toBe(0);
-  const tomorrow = nextDaySameTime(local(6, 0));
-  expect(buildSchedule(A, [tomorrow], local(9, 0)).length).toBe(31);
-});
-test("offline stop screen ignores firings past cutoff", () => {
-  expect(activeOfflineFiring([local(7, 20)], null, local(7, 29, 59), new Set())).toBe(local(7, 20));
-  expect(activeOfflineFiring([local(7, 20)], null, local(7, 30), new Set())).toBe(null);
+test("offline stop screen stays active within 35 min regardless of 07:30", () => {
+  expect(activeOfflineFiring([local(7, 20)], null, local(7, 30), new Set())).toBe(local(7, 20));
+  expect(activeOfflineFiring([local(8, 0)], null, local(8, 35), new Set())).toBe(local(8, 0));
+  expect(activeOfflineFiring([local(8, 0)], null, local(8, 35, 1), new Set())).toBe(null);
 });

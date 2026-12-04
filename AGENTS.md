@@ -49,5 +49,5 @@
 - Landing `/` only for signed-out web after session check; native/OAuth/invites skip. Styles `axl-`. Why: no flash over auth.
 - Setup lives in You → Setup (reachable).
 - Component CSS: `*.module.css` bound imports (`:global()` hooks), never side-effect `.css` imports. Why: never load in preview.
-- Wake coins/XP end 07:30 local, server clock. Why: no bypass.
+- Wake coins: 4AM=10, 5AM=7, 6AM=5, else 3; no 07:30 cutoff.
 - Accountability needs trial/Pro: screen gate + get_entitlement in RPCs/RLS; pacts open. Why: no bypass.

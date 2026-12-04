@@ -407,6 +407,13 @@
       "when": 1796049528134,
       "tag": "0057_wake_expire_stale_ringing_alarms",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1796343430703,
+      "tag": "0058_wake_remove_0730_cutoff_and_all_hours_coins",
+      "breakpoints": true
     }
   ]
 }
