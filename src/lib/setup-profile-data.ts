@@ -19,7 +19,7 @@ export async function readSetupProfile(userId: string): Promise<SetupSnapshot> {
 
 async function writeCoach(userId: string, data: SetupSnapshot, slots: Slots, clear = false) {
   const patch = {
-    slots: slots as unknown as Json, updated_at: new Date().toISOString(),
+    slots: slots as unknown as NonNullable<Json>, updated_at: new Date().toISOString(),
     ...(clear ? { age_range: null, coach_style: null } : {}),
     ...(!clear && slots["age_range"] ? { age_range: String(slots["age_range"].value) } : {}),
     ...(!clear && slots["coach_style"] ? { coach_style: String(slots["coach_style"].value) } : {}),
@@ -45,7 +45,7 @@ export async function saveSetupAnswer(userId: string, field: Field, value: strin
     if (!r.data?.length) throw new Error("Your profile could not be saved.");
   }
   if (field.quiz && latest.assessmentExists) {
-    let request = supabase.from("first_launch_assessments").update({ answers: changes.quiz as Json }).eq("user_id", userId);
+    let request = supabase.from("first_launch_assessments").update({ answers: changes.quiz as NonNullable<Json> }).eq("user_id", userId);
     if (latest.assessmentUpdatedAt) request = request.eq("updated_at", latest.assessmentUpdatedAt);
     const r = await request.select("user_id");
     if (r.error) throw r.error;
